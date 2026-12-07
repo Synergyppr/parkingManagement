@@ -29,6 +29,7 @@ import {
   MdOpenInNew,
 } from "react-icons/md";
 import { FaReceipt, FaUser } from "react-icons/fa";
+import { SHOW_LICENSE_PLATE } from "../lib/featureFlags";
 
 const getThemePrimaryColor = () => {
   if (typeof window === "undefined") return "#d6a800";
@@ -1335,7 +1336,7 @@ export default function TicketDetailsModal({
   
             .ticket-summary {
               display: grid;
-              grid-template-columns: repeat(3, minmax(0, 1fr));
+              grid-template-columns: repeat(${SHOW_LICENSE_PLATE ? 3 : 2}, minmax(0, 1fr));
               gap: 12px;
               margin-bottom: 24px;
               border: 1px solid #e2e8f0;
@@ -1660,15 +1661,19 @@ export default function TicketDetailsModal({
                 </strong>
               </div>
   
-              <div class="ticket-summary-item">
+              ${
+                SHOW_LICENSE_PLATE
+                  ? `<div class="ticket-summary-item">
                 <span>License Plate</span>
-  
+
                 <strong>
                   ${escapeHtml(
                     ticketDetails?.vehicle?.licensePlate || "Not provided"
                   )}
                 </strong>
-              </div>
+              </div>`
+                  : ""
+              }
             </section>
   
             ${receiptDocuments}
@@ -1723,9 +1728,11 @@ export default function TicketDetailsModal({
                 {ticketDetails?.vehicle?.model}
               </h3>
 
-              <p className="mt-1 font-mono text-xs font-bold tracking-widest text-slate-400">
-                {ticketDetails?.vehicle?.licensePlate || "NO PLATE"}
-              </p>
+              {SHOW_LICENSE_PLATE && (
+                <p className="mt-1 font-mono text-xs font-bold tracking-widest text-slate-400">
+                  {ticketDetails?.vehicle?.licensePlate || "NO PLATE"}
+                </p>
+              )}
             </div>
 
             <Tabs
@@ -1837,7 +1844,7 @@ export default function TicketDetailsModal({
                     </div>
                   )}
 
-                  {ticketDetails?.vehicle?.licensePlate && (
+                  {SHOW_LICENSE_PLATE && ticketDetails?.vehicle?.licensePlate && (
                     <div className="rounded-2xl border border-(--primary-light) bg-(--primary-soft) p-4">
                       <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-primary">
                         License Plate

@@ -556,4 +556,5 @@ export interface ANPRMatchResult {
     type: string;
     color: string;
   };
+  brandUncertain: boolean;
 }

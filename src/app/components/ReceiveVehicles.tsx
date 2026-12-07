@@ -12,6 +12,7 @@ import {
   CarPart,
 } from "@/app/types";
 import { DashboardProps } from "../types/pagesProps";
+import { VehicleCatalog } from "../types/vehicleCatalog";
 import {
   fetchTicketsData,
   handleFetchTicketDetails,
@@ -290,6 +291,13 @@ export default function DashboardClient({
       setShowTicketDetailsModal,
     });
   }, [searchParams, ticketIdFromUrl, vehicles]);
+
+  // Keeps dropdowns in sync when vehicle recognition adds entries to the catalog
+  const handleCatalogUpdate = useCallback((catalog: VehicleCatalog) => {
+    setCarBrands(catalog.carBrands);
+    setVehicleTypes(catalog.vehicleTypes);
+    setVehicleColors(catalog.vehicleColors);
+  }, []);
 
   // Silent refresh: re-fetch ticket data without unmounting the UI
   const silentRefreshRef = useRef(false);
@@ -589,6 +597,7 @@ export default function DashboardClient({
                   setReloadPageData={setReloadPageData}
                   parkedTickets={vehicles}
                   quickVehicleWorkflow={quickVehicleWorkflow}
+                  onCatalogUpdate={handleCatalogUpdate}
                 />
 
               </div>

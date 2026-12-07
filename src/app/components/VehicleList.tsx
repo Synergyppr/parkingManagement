@@ -1,5 +1,6 @@
 import { FaCar, FaChevronDown, FaChevronUp } from "react-icons/fa6";
 import { VehicleListProps } from "../types/pagesProps";
+import { SHOW_LICENSE_PLATE } from "../lib/featureFlags";
 
 const normalizeValue = (value?: string | number | null) =>
   String(value ?? "").trim().toLowerCase();
@@ -155,15 +156,17 @@ const VehicleList = ({
                         <FaCar className="h-5 w-5" />
                       </div>
 
-                      <p
-                        className={`truncate font-mono text-sm font-black tracking-wide ${
-                          vehicle?.licensePlate
-                            ? "text-slate-950"
-                            : "text-slate-400"
-                        }`}
-                      >
-                        {vehicle?.licensePlate || "No Plate"}
-                      </p>
+                      {SHOW_LICENSE_PLATE && (
+                        <p
+                          className={`truncate font-mono text-sm font-black tracking-wide ${
+                            vehicle?.licensePlate
+                              ? "text-slate-950"
+                              : "text-slate-400"
+                          }`}
+                        >
+                          {vehicle?.licensePlate || "No Plate"}
+                        </p>
+                      )}
 
                       <p className="mt-2 line-clamp-2 text-xs font-bold capitalize leading-5 text-primary">
                         {selectedColor || vehicle?.color}{" "}

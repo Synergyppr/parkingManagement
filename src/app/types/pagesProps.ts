@@ -12,6 +12,7 @@ import {
   VehicleForm,
   VehicleType,
 } from ".";
+import { VehicleCatalog } from "./vehicleCatalog";
 
 // Dashboard Page Props
 
@@ -69,6 +70,8 @@ export interface ReceiveFormProps {
   setReloadPageData: React.Dispatch<React.SetStateAction<boolean>>;
   parkedTickets: Ticket[];
   quickVehicleWorkflow?: boolean;
+  /** Called when vehicle recognition adds entries to the catalog, so dropdowns stay in sync */
+  onCatalogUpdate?: (catalog: VehicleCatalog) => void;
 }
 
 // Vehicle List Component Props (All Valet Parking Tickets)

@@ -11,6 +11,13 @@ import {
   VehiclePhoto,
 } from "../types";
 import { formatPhoneNumber } from "../lib/clientUtils";
+import { matchCatalogEntry } from "./catalogMatching";
+import {
+  CatalogField,
+  CatalogFieldResolution,
+  CatalogResolveRequest,
+  CatalogResolveResponse,
+} from "../types/vehicleCatalog";
 
 export const generateTicketNumber = ({
   setForm,
@@ -444,22 +451,7 @@ export const fetchUserDataByPhone = async (
 };
 
 // ANPR Vehicle Recognition — match API response to existing dropdown options
-const fuzzyMatch = (
-  needle: string,
-  haystack: { id: number; name: string }[]
-): { id: number; name: string } | null => {
-  if (!needle) return null;
-  const lower = needle.toLowerCase();
-  const exact = haystack.find((h) => h.name.toLowerCase() === lower);
-  if (exact) return exact;
-  const contains = haystack.find(
-    (h) =>
-      h.name.toLowerCase().includes(lower) ||
-      lower.includes(h.name.toLowerCase())
-  );
-  return contains || null;
-};
-
+// (same comparison rules as the server-side catalog resolver)
 export const matchANPRToDropdowns = (
   anprData: ANPRVehicleResponse,
   carBrands: CarBrand[],
@@ -472,19 +464,12 @@ export const matchANPRToDropdowns = (
   const brandName = body?.make_model?.brand || "";
   const modelName = body?.make_model?.model || "";
 
-  const matchedType = fuzzyMatch(bodyType, vehicleTypes);
-  const matchedColor = fuzzyMatch(colorName, vehicleColors);
-
-  const brandsFlat = carBrands.map((b) => ({ id: b.id, name: b.name }));
-  const matchedBrand = fuzzyMatch(brandName, brandsFlat);
-
-  let matchedModel: { id: number; name: string } | null = null;
-  if (matchedBrand) {
-    const brand = carBrands.find((b) => b.id === matchedBrand.id);
-    if (brand?.models) {
-      matchedModel = fuzzyMatch(modelName, brand.models);
-    }
-  }
+  const matchedType = matchCatalogEntry(bodyType, vehicleTypes);
+  const matchedColor = matchCatalogEntry(colorName, vehicleColors);
+  const matchedBrand = matchCatalogEntry(brandName, carBrands);
+  const matchedModel = matchedBrand
+    ? matchCatalogEntry(modelName, matchedBrand.models)
+    : null;
 
   return {
     makeId: matchedBrand?.id?.toString() || "",
@@ -502,5 +487,69 @@ export const matchANPRToDropdowns = (
       type: bodyType,
       color: colorName,
     },
+    brandUncertain: body?.make_model?.brand_uncertain === true,
+  };
+};
+
+// ANPR → catalog: fields detected by recognition that have no catalog id yet
+export const getUnresolvedANPRFields = (
+  match: ANPRMatchResult
+): CatalogField[] => {
+  const pairs: [CatalogField, string, string][] = [
+    ["brand", match.raw.brand, match.makeId],
+    ["model", match.raw.model, match.modelId],
+    ["type", match.raw.type, match.typeId],
+    ["color", match.raw.color, match.colorId],
+  ];
+  return pairs
+    .filter(([, detected, id]) => !!detected?.trim() && !id)
+    .map(([field]) => field);
+};
+
+// Asks the server to find or auto-create the detected values in the catalog
+export const resolveANPRCatalog = async (
+  match: ANPRMatchResult,
+  confirmedFields: CatalogField[] = []
+): Promise<CatalogResolveResponse | null> => {
+  const body: CatalogResolveRequest = {
+    detected: {
+      brand: match.raw.brand,
+      model: match.raw.model,
+      type: match.raw.type,
+      color: match.raw.color,
+    },
+    confidence: match.confidence,
+    brandUncertain: match.brandUncertain,
+    confirmedFields,
+  };
+
+  try {
+    const res = await fetch("/api/vehicleRecognition/resolve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data: CatalogResolveResponse = await res.json();
+    return data?.status === "200" ? data : null;
+  } catch (error) {
+    console.error("Vehicle catalog resolve failed:", error);
+    return null;
+  }
+};
+
+// Fills the match ids with the ones resolved (or created) by the server
+export const applyCatalogResolutions = (
+  match: ANPRMatchResult,
+  resolutions: Record<CatalogField, CatalogFieldResolution>
+): ANPRMatchResult => {
+  const idOf = (field: CatalogField, current: string) =>
+    resolutions[field]?.id != null ? String(resolutions[field].id) : current;
+
+  return {
+    ...match,
+    makeId: idOf("brand", match.makeId),
+    modelId: idOf("model", match.modelId),
+    typeId: idOf("type", match.typeId),
+    colorId: idOf("color", match.colorId),
   };
 };

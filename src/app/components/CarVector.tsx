@@ -10,6 +10,7 @@ import LabelSelector from "./LabelSelector";
 import ViewReportModal from "./ViewReportModal";
 import { CarVectorProps } from "../types/pagesProps";
 import { CarPart } from "../types";
+import { SHOW_LICENSE_PLATE } from "../lib/featureFlags";
 
 const CarVector: React.FC<CarVectorProps> = ({
   noIncident,
@@ -677,7 +678,8 @@ const CarVector: React.FC<CarVectorProps> = ({
                 fontWeight="700"
               >
                 <tspan x="0" y="0">
-                  {licensePlate || "ABC123"}
+                  {/* Plate shape stays as part of the car drawing; text hidden while the feature is off */}
+                  {SHOW_LICENSE_PLATE ? licensePlate || "ABC123" : ""}
                 </tspan>
               </text>
             </g>

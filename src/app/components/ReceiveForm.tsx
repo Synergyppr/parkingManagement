@@ -22,6 +22,11 @@ import {
   ANPRMatchResult,
 } from "../types";
 import { ReceiveFormProps } from "../types/pagesProps";
+import { SHOW_LICENSE_PLATE } from "../lib/featureFlags";
+import {
+  CatalogField,
+  CatalogFieldResolution,
+} from "../types/vehicleCatalog";
 import { useProperty } from "../context/PropertyContext";
 import { formatPhoneNumber } from "../lib/clientUtils";
 import {
@@ -34,6 +39,9 @@ import {
   generateTicketNumber,
   handleParkVehicle,
   matchANPRToDropdowns,
+  getUnresolvedANPRFields,
+  resolveANPRCatalog,
+  applyCatalogResolutions,
 } from "../helpers/receiveFormHelpers";
 
 import CarVector from "./CarVector";
@@ -63,6 +71,7 @@ export default function ReceiveForm({
   setReloadPageData,
   parkedTickets,
   quickVehicleWorkflow = false,
+  onCatalogUpdate,
 }: ReceiveFormProps) {
   const router = useRouter();
   const { propertyId, locationMode, latitude, longitude, primaryColor } = useProperty();
@@ -111,6 +120,14 @@ export default function ReceiveForm({
   const [anprAnalyzed, setAnprAnalyzed] = useState(false);
   const [anprError, setAnprError] = useState(false);
   const [manualEntry, setManualEntry] = useState(false);
+  // Catalog auto-creation for recognized values missing from the catalog
+  const [catalogResolutions, setCatalogResolutions] = useState<Record<
+    CatalogField,
+    CatalogFieldResolution
+  > | null>(null);
+  const [catalogResolving, setCatalogResolving] = useState(false);
+  // Incremented on every resolve / reset so a late response for a previous photo is ignored
+  const catalogRequestRef = useRef(0);
 
   useEffect(() => {
     generateTicketNumber({ setForm });
@@ -209,6 +226,11 @@ export default function ReceiveForm({
       }
 
       setAnprAnalyzed(true);
+
+      // Detected values missing from the catalog → find or auto-create them
+      if (getUnresolvedANPRFields(match).length) {
+        void resolveCatalogForMatch(match);
+      }
     } catch (error) {
       console.error("ANPR analysis failed:", error);
       setAnprError(true);
@@ -217,10 +239,71 @@ export default function ReceiveForm({
     }
   };
 
+  const resolveCatalogForMatch = async (
+    match: ANPRMatchResult,
+    confirmedFields: CatalogField[] = []
+  ) => {
+    const requestId = ++catalogRequestRef.current;
+    setCatalogResolving(true);
+
+    try {
+      const response = await resolveANPRCatalog(match, confirmedFields);
+
+      // Catalog entries may have been created either way — keep dropdowns in sync
+      if (response?.catalog) onCatalogUpdate?.(response.catalog);
+
+      // Photo was re-analyzed or the form was reset while this request was running
+      if (requestId !== catalogRequestRef.current) return;
+      if (!response?.resolutions) return;
+
+      const latestBrands = response.catalog?.carBrands ?? carBrands;
+
+      const updated = applyCatalogResolutions(match, response.resolutions);
+      setAnprResult(updated);
+      setCatalogResolutions(response.resolutions);
+
+      setForm((prev) => ({
+        ...prev,
+        make: updated.makeId || prev.make || "",
+        model: updated.modelId || prev.model || "",
+        type: updated.typeId || prev.type || "",
+        color: updated.colorId || prev.color || "",
+      }));
+
+      if (updated.makeId) {
+        const brand = latestBrands.find(
+          (b) => b.id === parseInt(updated.makeId)
+        );
+        if (brand) setModels(brand.models);
+      }
+    } finally {
+      if (requestId === catalogRequestRef.current) setCatalogResolving(false);
+    }
+  };
+
+  const cancelCatalogResolution = () => {
+    catalogRequestRef.current += 1;
+    setCatalogResolving(false);
+    setCatalogResolutions(null);
+  };
+
+  const pendingConfirmationFields: CatalogField[] = catalogResolutions
+    ? (Object.keys(catalogResolutions) as CatalogField[]).filter(
+        (f) => catalogResolutions[f].status === "needsConfirmation"
+      )
+    : [];
+
+  const handleConfirmCatalogAdditions = () => {
+    if (anprResult && pendingConfirmationFields.length) {
+      void resolveCatalogForMatch(anprResult, pendingConfirmationFields);
+    }
+  };
+
   const handleReanalyze = () => {
     setAnprAnalyzed(false);
     setAnprResult(null);
     setAnprError(false);
+    cancelCatalogResolution();
   };
 
   const handleChange = (
@@ -382,6 +465,7 @@ export default function ReceiveForm({
       setAnprResult(null);
       setAnprAnalyzed(false);
       setAnprError(false);
+      cancelCatalogResolution();
     };
 
     if (submitted === false) {
@@ -450,7 +534,11 @@ export default function ReceiveForm({
         Swal.fire({
           icon: "warning",
           title: "Duplicate Vehicle",
-          text: `A vehicle with plate "${form?.licensePlate}" owned by ${form?.firstName} ${form?.lastName} is already parked (Ticket #${duplicate?.ticketNumber}). You cannot park the same vehicle twice.`,
+          text: `${
+            SHOW_LICENSE_PLATE
+              ? `A vehicle with plate "${form?.licensePlate}"`
+              : "This vehicle"
+          } owned by ${form?.firstName} ${form?.lastName} is already parked (Ticket #${duplicate?.ticketNumber}). You cannot park the same vehicle twice.`,
         });
         return;
       }
@@ -802,32 +890,44 @@ export default function ReceiveForm({
                             </button>
                           </div>
                           <div className="grid grid-cols-2 gap-2">
-                            {[
+                            {([
                               {
+                                field: "brand",
                                 label: "Make",
                                 value: anprResult.raw.brand,
                                 matched: !!anprResult.makeId,
                                 confidence: anprResult.confidence.brand,
                               },
                               {
+                                field: "model",
                                 label: "Model",
                                 value: anprResult.raw.model,
                                 matched: !!anprResult.modelId,
                                 confidence: anprResult.confidence.model,
                               },
                               {
+                                field: "type",
                                 label: "Type",
                                 value: anprResult.raw.type,
                                 matched: !!anprResult.typeId,
                                 confidence: anprResult.confidence.type,
                               },
                               {
+                                field: "color",
                                 label: "Color",
                                 value: anprResult.raw.color,
                                 matched: !!anprResult.colorId,
                                 confidence: null,
                               },
-                            ].map((item) => (
+                            ] as {
+                              field: CatalogField;
+                              label: string;
+                              value: string;
+                              matched: boolean;
+                              confidence: number | null;
+                            }[]).map((item) => {
+                              const resolution = catalogResolutions?.[item.field];
+                              return (
                               <div
                                 key={item.label}
                                 className={`rounded-lg px-3 py-2 text-sm ${
@@ -847,14 +947,42 @@ export default function ReceiveForm({
                                     ({Math.round(item.confidence * 100)}%)
                                   </span>
                                 )}
-                                {!item.matched && item.value && (
+                                {resolution?.status === "created" && (
+                                  <span className="block text-[9px] text-green-700 mt-0.5">
+                                    Added to catalog as &quot;{resolution.name}&quot;
+                                  </span>
+                                )}
+                                {!item.matched && item.value && catalogResolving && (
+                                  <span className="block text-[9px] text-blue-700 mt-0.5">
+                                    Adding to catalog...
+                                  </span>
+                                )}
+                                {!item.matched && item.value && !catalogResolving && (
                                   <span className="block text-[9px] text-yellow-700 mt-0.5">
-                                    No match found — select manually below
+                                    {resolution?.status === "needsConfirmation"
+                                      ? "Not in catalog — confirm below or select manually"
+                                      : "No match found — select manually below"}
                                   </span>
                                 )}
                               </div>
-                            ))}
+                              );
+                            })}
                           </div>
+
+                          {/* Low-confidence detections need one-tap confirmation before being added */}
+                          {pendingConfirmationFields.length > 0 && !catalogResolving && (
+                            <button
+                              type="button"
+                              onClick={handleConfirmCatalogAdditions}
+                              className="mt-3 w-full cursor-pointer rounded-lg border border-yellow-300 bg-yellow-50 px-3 py-2 text-xs font-bold text-yellow-800 transition hover:bg-yellow-100"
+                            >
+                              Add to catalog:{" "}
+                              {pendingConfirmationFields
+                                .map((f) => catalogResolutions?.[f]?.name)
+                                .filter(Boolean)
+                                .join(", ")}
+                            </button>
+                          )}
                         </div>
                       )}
 
@@ -941,19 +1069,21 @@ export default function ReceiveForm({
                     </section>
                   )}
 
-                  {/* License Plate */}
+                  {/* License Plate (hidden while SHOW_LICENSE_PLATE is off) */}
                   <section>
                     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                      <FormInput
-                        name="licensePlate"
-                        placeholder="License Plate"
-                        icon={<MdPin />}
-                        onChange={handleChange}
-                        value={form?.licensePlate || ""}
-                        onClear={() =>
-                          setForm((prev) => ({ ...prev, licensePlate: "" }))
-                        }
-                      />
+                      {SHOW_LICENSE_PLATE && (
+                        <FormInput
+                          name="licensePlate"
+                          placeholder="License Plate"
+                          icon={<MdPin />}
+                          onChange={handleChange}
+                          value={form?.licensePlate || ""}
+                          onClear={() =>
+                            setForm((prev) => ({ ...prev, licensePlate: "" }))
+                          }
+                        />
+                      )}
 
                       <FormInput
                         name="pin"
@@ -1369,16 +1499,18 @@ export default function ReceiveForm({
                         options={vehicleColors}
                         missing={missingFields.includes("color")}
                       />
-                      <FormInput
-                        name="licensePlate"
-                        placeholder="License Plate"
-                        icon={<MdPin />}
-                        onChange={handleChange}
-                        value={form?.licensePlate || ""}
-                        onClear={() =>
-                          setForm((prev) => ({ ...prev, licensePlate: "" }))
-                        }
-                      />
+                      {SHOW_LICENSE_PLATE && (
+                        <FormInput
+                          name="licensePlate"
+                          placeholder="License Plate"
+                          icon={<MdPin />}
+                          onChange={handleChange}
+                          value={form?.licensePlate || ""}
+                          onClear={() =>
+                            setForm((prev) => ({ ...prev, licensePlate: "" }))
+                          }
+                        />
+                      )}
                     </div>
 
                     {existingVehicles?.length > 0 && (
