@@ -22,6 +22,7 @@ import { MdOutlineImportantDevices } from "react-icons/md";
 import { PiUsersThreeFill } from "react-icons/pi";
 import { BsFillBuildingsFill } from "react-icons/bs";
 import { useProperty } from "../context/PropertyContext";
+import { useMultiTapToggle } from "../hooks/useMultiTapToggle";
 import { formatDateOfBirth } from "../lib/clientUtils";
 import { THEME_PALETTES, ThemePalette } from "../lib/propertyTheme";
 
@@ -254,10 +255,42 @@ interface DropdownData {
   vehicleColors: Entry[];
 }
 
+// Config modules shown per tenant. `restricted` modules (and the tenant
+// add/edit/delete controls) stay hidden until unlocked with 3 taps on the
+// "System Settings" label.
+type ConfigModuleKey =
+  | "users"
+  | "properties"
+  | "vehicles"
+  | "devices"
+  | "terminals"
+  | "rates"
+  | "keyHubs";
+
+const CONFIG_MODULES: {
+  key: ConfigModuleKey;
+  label: string;
+  icon: React.ReactNode;
+  restricted: boolean;
+}[] = [
+  { key: "users", label: "Users", icon: <PiUsersThreeFill />, restricted: false },
+  { key: "properties", label: "Properties", icon: <BsFillBuildingsFill />, restricted: true },
+  { key: "vehicles", label: "Vehicles", icon: <FaCar />, restricted: false },
+  { key: "devices", label: "Devices", icon: <MdOutlineImportantDevices />, restricted: true },
+  { key: "terminals", label: "Terminals", icon: <MdTerminal />, restricted: true },
+  { key: "rates", label: "Rates", icon: <FaRegCreditCard />, restricted: false },
+  { key: "keyHubs", label: "Key Hubs", icon: <FaKey />, restricted: false },
+];
+
 const Tenants = ({ data }: TenantsProps) => {
   const tenants = data?.data;
   const { propertyId, primaryColor, secondaryColor } = useProperty();
   const router = useRouter();
+
+  const { isOpen: showRestricted, registerTap: handleSettingsTap } = useMultiTapToggle();
+  const visibleModules = CONFIG_MODULES.filter(
+    (module) => showRestricted || !module.restricted
+  );
 
   const [tenantData, setTenantData] = useState(data?.data);
   const [selectedTenant, setSelectedTenant] = useState<Tenant | null>(null);
@@ -539,6 +572,43 @@ const Tenants = ({ data }: TenantsProps) => {
     fetchTransactionTypes();
   };
 
+  // Opens a tenant config module (same behavior as the former per-button handlers)
+  const openModule = (key: ConfigModuleKey, tenant: Tenant) => {
+    switch (key) {
+      case "users":
+        if (!propertyId || loading) return;
+        setSelectedTenantId(tenant?.id as string);
+        getUsersByProperty(propertyId, setLoading, setInitialUsers, setUsers, setIsUserModalOpen);
+        return;
+      case "properties":
+        if (!propertyId || loading) return;
+        getPropertiesByTenant(
+          tenant?.id as string,
+          setSelectedTenantId,
+          setLoading,
+          setInitialProperties,
+          setProperties,
+          setIsPropertyModalOpen
+        );
+        return;
+      case "vehicles":
+        handleOpenVehicleModal();
+        return;
+      case "devices":
+        handleOpenDeviceModal();
+        return;
+      case "terminals":
+        handleOpenTerminalModal();
+        return;
+      case "rates":
+        handleOpenTransactionModal();
+        return;
+      case "keyHubs":
+        handleOpenKeyHubModal();
+        return;
+    }
+  };
+
   return (
     <>
       {loading === true && propertyId && (
@@ -560,7 +630,8 @@ const Tenants = ({ data }: TenantsProps) => {
             <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
               <div>
                 <span
-                  className="inline-flex rounded-full border border-(--primary-light) bg-(--primary-soft) px-4 py-1 text-[10px] font-black uppercase 
+                  onClick={handleSettingsTap}
+                  className="inline-flex cursor-default select-none rounded-full border border-(--primary-light) bg-(--primary-soft) px-4 py-1 text-[10px] font-black uppercase
                 tracking-[0.18em] text-primary"
                 >
                   System Settings
@@ -576,13 +647,15 @@ const Tenants = ({ data }: TenantsProps) => {
                 </p>
               </div>
 
-              <button
-                onClick={() => handleOpenTenantModal(null)}
-                className="flex h-12 cursor-pointer items-center justify-center rounded-2xl bg-primary px-6 text-sm font-extrabold text-white 
-                shadow-[0_14px_32px_color-mix(in_srgb,var(--primary)_28%,transparent)] transition hover:bg-secondary"
-              >
-                Add Tenant
-              </button>
+              {showRestricted && (
+                <button
+                  onClick={() => handleOpenTenantModal(null)}
+                  className="flex h-12 cursor-pointer items-center justify-center rounded-2xl bg-primary px-6 text-sm font-extrabold text-white
+                  shadow-[0_14px_32px_color-mix(in_srgb,var(--primary)_28%,transparent)] transition hover:bg-secondary"
+                >
+                  Add Tenant
+                </button>
+              )}
             </div>
           </section>
 
@@ -594,7 +667,7 @@ const Tenants = ({ data }: TenantsProps) => {
             />
             <SummaryCard
               label="Config Modules"
-              value="7"
+              value={String(visibleModules.length)}
               icon={<FaRegCreditCard />}
             />
           </section>
@@ -653,81 +726,21 @@ const Tenants = ({ data }: TenantsProps) => {
                     )}
 
                     <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-                      <QuickAction
-                        label="Users"
-                        icon={<PiUsersThreeFill />}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (!propertyId || loading) return;
-                          setSelectedTenantId(tenant?.id as string);
-                          getUsersByProperty(
-                            propertyId,
-                            setLoading,
-                            setInitialUsers,
-                            setUsers,
-                            setIsUserModalOpen
-                          );
-                        }}
-                      />
-                      <QuickAction
-                        label="Properties"
-                        icon={<BsFillBuildingsFill />}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (!propertyId || loading) return;
-                          getPropertiesByTenant(
-                            tenant?.id as string,
-                            setSelectedTenantId,
-                            setLoading,
-                            setInitialProperties,
-                            setProperties,
-                            setIsPropertyModalOpen
-                          );
-                        }}
-                      />
-                      <QuickAction
-                        label="Vehicles"
-                        icon={<FaCar />}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleOpenVehicleModal();
-                        }}
-                      />
-                      <QuickAction
-                        label="Devices"
-                        icon={<MdOutlineImportantDevices />}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleOpenDeviceModal();
-                        }}
-                      />
-                      <QuickAction
-                        label="Terminals"
-                        icon={<MdTerminal />}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleOpenTerminalModal();
-                        }}
-                      />
-                      <QuickAction
-                        label="Rates"
-                        icon={<FaRegCreditCard />}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleOpenTransactionModal();
-                        }}
-                      />
-                      <QuickAction
-                        label="Key Hubs"
-                        icon={<FaKey />}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleOpenKeyHubModal();
-                        }}
-                      />
+                      {visibleModules.map((module) => (
+                        <QuickAction
+                          key={module.key}
+                          label={module.label}
+                          icon={module.icon}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openModule(module.key, tenant);
+                          }}
+                        />
+                      ))}
                     </div>
                   </div>
 
+                  {showRestricted && (
                   <div className="flex shrink-0 items-center justify-end gap-2">
                     <button
                       type="button"
@@ -755,6 +768,7 @@ const Tenants = ({ data }: TenantsProps) => {
                       <FaTrash className="h-4 w-4" />
                     </button>
                   </div>
+                  )}
                 </div>
               </div>
             ))}

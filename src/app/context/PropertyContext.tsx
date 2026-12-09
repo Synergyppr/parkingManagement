@@ -2,6 +2,7 @@
 
 "use client";
 import { getPropertyById } from "../lib/propertyMap";
+import { resolveUserRole } from "../auth/resolveUserRole";
 import {
   createContext,
   useContext,
@@ -168,6 +169,22 @@ export const PropertyProvider = ({
       }
     }
   }, []);
+
+  // Login doesn't return the role, so resolve it from the property's user list
+  // whenever the session's account or property changes, and persist it.
+  useEffect(() => {
+    if (!propertyId || !accountUser) return;
+    let cancelled = false;
+    resolveUserRole(propertyId, accountUser).then((role) => {
+      if (cancelled || !role) return;
+      setUserRole(role);
+      localStorage.setItem("userRole", role);
+      sessionStorage.setItem("userRole", role);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [propertyId, accountUser]);
 
   const requestLocation = () => {
     // No-op: coordinates are resolved from the property map

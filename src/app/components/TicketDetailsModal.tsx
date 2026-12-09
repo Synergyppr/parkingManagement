@@ -29,6 +29,9 @@ import {
   MdOpenInNew,
 } from "react-icons/md";
 import { FaReceipt, FaUser } from "react-icons/fa";
+import { FaLayerGroup } from "react-icons/fa6";
+import TicketFloorEditor from "./TicketFloorEditor";
+import { useParkingConfiguration } from "../hooks/useParkingConfiguration";
 import { SHOW_LICENSE_PLATE } from "../lib/featureFlags";
 
 const getThemePrimaryColor = () => {
@@ -109,6 +112,37 @@ export default function TicketDetailsModal({
   const [showKeySlotPin, setShowKeySlotPin] = useState(false);
   const [savingKeySlot, setSavingKeySlot] = useState(false);
   const [savingRate, setSavingRate] = useState(false);
+
+  // ── Parking floor (multi-level properties) ──
+  const { isMultiLevelParking, activeFloors } = useParkingConfiguration(propertyId);
+  const [editingFloor, setEditingFloor] = useState(false);
+  const [savingFloor, setSavingFloor] = useState(false);
+  const [currentFloor, setCurrentFloor] = useState<{ id: string | null; name: string | null }>({
+    id: ticketDetails?.parkingFloorId ?? null,
+    name: ticketDetails?.parkingFloorName ?? null,
+  });
+
+  useEffect(() => {
+    setCurrentFloor({
+      id: ticketDetails?.parkingFloorId ?? null,
+      name: ticketDetails?.parkingFloorName ?? null,
+    });
+  }, [ticketDetails]);
+
+  const handleSaveFloor = async (floorId: string, pin: string) => {
+    setSavingFloor(true);
+    const data = await handleUpdateTicket({ parkingFloorId: floorId, pin });
+    setSavingFloor(false);
+    if (data?.result?.status === "200") {
+      const floorName = activeFloors.find((floor) => floor.id === floorId)?.name ?? null;
+      setCurrentFloor({ id: floorId, name: floorName });
+      setEditingFloor(false);
+      onTicketUpdated?.();
+      Swal.fire({ icon: "success", title: "Floor Updated", timer: 1500, showConfirmButton: false });
+    } else {
+      Swal.fire({ icon: "error", title: "Error", text: data?.result?.message || "Failed to update floor." });
+    }
+  };
 
   const photos = ticketDetails?.photos || ticketDetails?.vehicle?.photos || [];
   const transactions = ticketDetails?.transactions || [];
@@ -194,6 +228,7 @@ export default function TicketDetailsModal({
     setEditingKeySlot(false);
     setPendingKeySlot(null);
     setEditingRate(false);
+    setEditingFloor(false);
     setRatePin("");
   };
 
@@ -1844,6 +1879,23 @@ export default function TicketDetailsModal({
                     </div>
                   )}
 
+                  {/* Parking floor card */}
+                  {currentFloor.name && (
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                      <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                        Parking Floor
+                      </p>
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                          <FaLayerGroup className="h-3.5 w-3.5 text-primary" />
+                        </div>
+                        <p className="text-sm font-extrabold text-slate-900">
+                          {currentFloor.name}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
                   {SHOW_LICENSE_PLATE && ticketDetails?.vehicle?.licensePlate && (
                     <div className="rounded-2xl border border-(--primary-light) bg-(--primary-soft) p-4">
                       <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-primary">
@@ -1867,6 +1919,7 @@ export default function TicketDetailsModal({
                       setShowKeySlotPin(false);
                       setEditingKeySlot(true);
                       setEditingRate(false);
+                      setEditingFloor(false);
                     }}
                     className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-600 shadow-sm transition-all hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
                   >
@@ -1894,13 +1947,40 @@ export default function TicketDetailsModal({
                       setShowRatePin(false);
                       setEditingRate(true);
                       setEditingKeySlot(false);
+                      setEditingFloor(false);
                     }}
                     className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-600 shadow-sm transition-all hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
                   >
                     <MdPayments className="h-3.5 w-3.5" />
                     Edit Rate
                   </button>
+
+                  {isMultiLevelParking && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingFloor(true);
+                        setEditingKeySlot(false);
+                        setEditingRate(false);
+                      }}
+                      className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-600 shadow-sm transition-all hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+                    >
+                      <FaLayerGroup className="h-3.5 w-3.5" />
+                      Edit Floor
+                    </button>
+                  )}
                 </div>
+                )}
+
+                {/* ── Inline Floor editor ── */}
+                {editingFloor && (
+                  <TicketFloorEditor
+                    floors={activeFloors}
+                    currentFloorId={currentFloor.id}
+                    saving={savingFloor}
+                    onSave={handleSaveFloor}
+                    onCancel={() => setEditingFloor(false)}
+                  />
                 )}
 
                 {/* ── Inline Key Slot editor ── */}

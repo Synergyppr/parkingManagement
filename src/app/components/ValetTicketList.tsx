@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState, type Dispatch } from "react";
 import { CarPart, Ticket, TicketDetails } from "@/app/types";
-import { FaCheck } from "react-icons/fa6";
+import { FaCheck, FaLayerGroup } from "react-icons/fa6";
 import { MdOutlineCarCrash, MdPrint, MdClose } from "react-icons/md";
 import {
   FiSearch,
@@ -651,9 +651,17 @@ export default function ValetTicketList({
                       </p>
                     </div>
 
-                    {/* Key Slot badge + Employee name */}
-                    {(vehicle?.keySlotLabel || vehicle?.createdByFullName) && (
+                    {/* Parking floor + Key Slot badge + Employee name */}
+                    {(vehicle?.parkingFloorName || vehicle?.keySlotLabel || vehicle?.organizerFullName || vehicle?.createdByFullName) && (
                       <div className="mb-2 flex flex-wrap items-center gap-2">
+                        {vehicle?.parkingFloorName && (
+                          <div className="flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5">
+                            <FaLayerGroup className="h-3 w-3 shrink-0 text-emerald-500" />
+                            <p className="truncate text-xs font-bold text-emerald-700">
+                              {vehicle.parkingFloorName}
+                            </p>
+                          </div>
+                        )}
                         {vehicle?.keySlotLabel && (
                           <div className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-1.5">
                             <span className="text-base">🔑</span>
@@ -667,11 +675,11 @@ export default function ValetTicketList({
                             </p>
                           </div>
                         )}
-                        {vehicle?.createdByFullName && (
+                        {(vehicle?.organizerFullName || vehicle?.createdByFullName) && (
                           <div className="flex items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-1.5">
                             <span className="text-xs text-blue-400">👤</span>
                             <p className="truncate text-xs font-semibold capitalize text-blue-600">
-                              {vehicle.createdByFullName}
+                              {vehicle.organizerFullName || vehicle.createdByFullName}
                             </p>
                           </div>
                         )}

@@ -9,6 +9,7 @@ import ModalInput from "./elements/ModalInput";
 import { useProperty } from "../context/PropertyContext";
 import { IoColorPaletteOutline } from "react-icons/io5";
 import ThemeSelector from "./ThemeSelector";
+import ParkingFloorsManager from "./ParkingFloorsManager";
 
 const DEFAULT_PRIMARY_COLOR = "#d6a800";
 const DEFAULT_SECONDARY_COLOR = "#8a6a00";
@@ -27,6 +28,7 @@ export interface Property {
   primaryColor: string;
   secondaryColor: string;
   allowCustomerVehicleRequest?: boolean;
+  isMultiLevelParking?: boolean;
 }
 
 interface PropertyFormProps {
@@ -101,6 +103,7 @@ export default function ModalPropertyForm({
         DEFAULT_SECONDARY_COLOR
       ),
       allowCustomerVehicleRequest: sourceData?.allowCustomerVehicleRequest ?? false,
+      isMultiLevelParking: sourceData?.isMultiLevelParking ?? false,
     }),
     [sourceData, tenantId, latitude, longitude]
   );
@@ -181,6 +184,7 @@ export default function ModalPropertyForm({
           primaryColor: normalizedPrimaryColor,
           secondaryColor: normalizedSecondaryColor,
           allowCustomerVehicleRequest: form.allowCustomerVehicleRequest,
+          isMultiLevelParking: form.isMultiLevelParking,
         }
       : {
           ...form,
@@ -195,6 +199,7 @@ export default function ModalPropertyForm({
           primaryColor: normalizedPrimaryColor,
           secondaryColor: normalizedSecondaryColor,
           allowCustomerVehicleRequest: form.allowCustomerVehicleRequest,
+          isMultiLevelParking: form.isMultiLevelParking,
         };
 
     // console.log("Updating Property", payload);
@@ -413,6 +418,56 @@ export default function ModalPropertyForm({
             {form.allowCustomerVehicleRequest ? "Enabled" : "Disabled"}
           </div>
         </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-extrabold text-slate-950">
+                Multi-Level Parking
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Enable if this property parks vehicles across multiple floors.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={Boolean(form.isMultiLevelParking)}
+              aria-label="Toggle multi-level parking"
+              onClick={() =>
+                setForm((prev) => ({
+                  ...prev,
+                  isMultiLevelParking: !prev.isMultiLevelParking,
+                }))
+              }
+              className={`relative flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full transition-all duration-300 ${
+                form.isMultiLevelParking ? "bg-primary" : "bg-slate-300"
+              }`}
+            >
+              <span
+                className={`absolute h-6 w-6 rounded-full bg-white shadow-md transition-transform duration-300 ${
+                  form.isMultiLevelParking ? "translate-x-7" : "translate-x-1"
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="mt-3 inline-flex rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-600">
+            {form.isMultiLevelParking ? "Enabled" : "Disabled"}
+          </div>
+
+          {form.isMultiLevelParking && !form.id && (
+            <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              Create the property first, then open it again to add its floors.
+            </p>
+          )}
+        </div>
+
+        {/* Floors are managed live (their own endpoints), so they need a saved property */}
+        {form.isMultiLevelParking && form.id && (
+          <ParkingFloorsManager propertyId={form.id} />
+        )}
 
         {form.id && (
           <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">

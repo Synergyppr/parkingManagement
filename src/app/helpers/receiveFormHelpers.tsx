@@ -239,6 +239,9 @@ export const handleParkVehicle = async (
       damageStatus,
       keySlotId: keySlotId || undefined,
       photos: photos.length > 0 ? photos.map((url) => ({ url })) : undefined,
+      // Optional — omitted from the payload when not set, so the default flow is unchanged
+      organizerUserId: form?.organizerUserId || undefined,
+      parkingFloorId: form?.parkingFloorId ?? undefined,
     };
 
     console.log("[CreateTicket] Request payload:", JSON.stringify(sendForm, null, 2));

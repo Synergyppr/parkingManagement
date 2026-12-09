@@ -138,7 +138,7 @@ export default function FormInput({
             `}
           >
             <option value="">
-              Select {name.replace(/([A-Z])/g, " $1").trim()}
+              {placeholder || `Select ${name.replace(/([A-Z])/g, " $1").trim()}`}
             </option>
 
             {options.map((option) => (

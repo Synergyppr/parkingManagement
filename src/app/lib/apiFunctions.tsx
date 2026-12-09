@@ -93,6 +93,32 @@ const KeySlotGetByIdEndpoint = process.env.KEYSLOT_GET_BY_ID_ENDPOINT + "";
 const KeySlotCreateEndpoint = process.env.KEYSLOT_CREATE_ENDPOINT + "";
 const KeySlotUpdateEndpoint = process.env.KEYSLOT_UPDATE_ENDPOINT + "";
 const KeySlotDeleteEndpoint = process.env.KEYSLOT_DELETE_ENDPOINT + "";
+// Property Configuration & Parking Floors (multi-level parking)
+const PropertyConfigurationGetEndpoint =
+  process.env.PROPERTY_CONFIGURATION_GET_ENDPOINT + "";
+const PropertyConfigurationUpdateEndpoint =
+  process.env.PROPERTY_CONFIGURATION_UPDATE_ENDPOINT + "";
+const PropertyFloorsGetByPropertyEndpoint =
+  process.env.PROPERTY_FLOORS_GET_BY_PROPERTY_ENDPOINT + "";
+const PropertyFloorsGetByIdEndpoint =
+  process.env.PROPERTY_FLOORS_GET_BY_ID_ENDPOINT + "";
+const PropertyFloorsCreateEndpoint =
+  process.env.PROPERTY_FLOORS_CREATE_ENDPOINT + "";
+const PropertyFloorsUpdateEndpoint =
+  process.env.PROPERTY_FLOORS_UPDATE_ENDPOINT + "";
+const PropertyFloorsDeleteEndpoint =
+  process.env.PROPERTY_FLOORS_DELETE_ENDPOINT + "";
+
+// Registry names for the endpoints above (shared by API routes — no magic strings)
+export const PARKING_FLOOR_ENDPOINTS = {
+  CONFIGURATION_GET: "Property Configuration Get",
+  CONFIGURATION_UPDATE: "Property Configuration Update",
+  FLOORS_GET_BY_PROPERTY: "Property Floors Get By Property",
+  FLOORS_GET_BY_ID: "Property Floors Get By Id",
+  FLOORS_CREATE: "Property Floors Create",
+  FLOORS_UPDATE: "Property Floors Update",
+  FLOORS_DELETE: "Property Floors Delete",
+} as const;
 // Evertec Void, Refund & Journal
 const EvertecVoidEndpoint = process.env.EVERTEC_VOID_ENDPOINT + "";
 const EvertecRefundEndpoint = process.env.EVERTEC_REFUND_ENDPOINT + "";
@@ -304,6 +330,34 @@ const Endpoints = [
   {
     name: "Evertec Journal",
     endpoint: EvertecJournalEndpoint,
+  },
+  {
+    name: PARKING_FLOOR_ENDPOINTS.CONFIGURATION_GET,
+    endpoint: PropertyConfigurationGetEndpoint,
+  },
+  {
+    name: PARKING_FLOOR_ENDPOINTS.CONFIGURATION_UPDATE,
+    endpoint: PropertyConfigurationUpdateEndpoint,
+  },
+  {
+    name: PARKING_FLOOR_ENDPOINTS.FLOORS_GET_BY_PROPERTY,
+    endpoint: PropertyFloorsGetByPropertyEndpoint,
+  },
+  {
+    name: PARKING_FLOOR_ENDPOINTS.FLOORS_GET_BY_ID,
+    endpoint: PropertyFloorsGetByIdEndpoint,
+  },
+  {
+    name: PARKING_FLOOR_ENDPOINTS.FLOORS_CREATE,
+    endpoint: PropertyFloorsCreateEndpoint,
+  },
+  {
+    name: PARKING_FLOOR_ENDPOINTS.FLOORS_UPDATE,
+    endpoint: PropertyFloorsUpdateEndpoint,
+  },
+  {
+    name: PARKING_FLOOR_ENDPOINTS.FLOORS_DELETE,
+    endpoint: PropertyFloorsDeleteEndpoint,
   },
   {
     name: "KeyHub Get By Property",

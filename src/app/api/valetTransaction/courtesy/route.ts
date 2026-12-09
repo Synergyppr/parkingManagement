@@ -1,5 +1,6 @@
 import { PostContentData } from "../../../lib/apiFunctions";
 import { NextResponse } from "next/server";
+import { resolveEmployeeNameByPin } from "../../../lib/resolveEmployeeByPin";
 
 // Records a no-charge transaction for a valet ticket (courtesy, room charge,
 // or a property-defined $0.00 rate). Submits as a $0 payment with method
@@ -16,19 +17,23 @@ export async function POST(req: Request) {
     );
   }
 
+  // The PIN identifies the employee who processed the checkout; the logged-in
+  // account (givenBy) is only a fallback when the PIN can't be matched.
+  const processedBy = (await resolveEmployeeNameByPin(propertyId, pin)) || givenBy;
+
   // $0.00 rate: not a courtesy/price adjustment — record the rate itself.
   // Pre-authorized courtesy (rate set to $0 beforehand) records who authorized it;
   // otherwise record who gave it at checkout. givenAt arrives already formatted
   // in the employee's local time.
   const notes = rateName
-    ? ["NO CHARGE RATE", `Rate: ${rateName}`, `Processed by: ${givenBy}`, `Date: ${givenAt}`, reason && `Notes: ${reason}`]
+    ? ["NO CHARGE RATE", `Rate: ${rateName}`, `Processed by: ${processedBy}`, `Date: ${givenAt}`, reason && `Notes: ${reason}`]
         .filter(Boolean)
         .join(" | ")
     : authorizedBy
     ? ["COURTESY", `Authorized by: ${authorizedBy}`, reason && `Reason: ${reason}`, `Date: ${givenAt}`]
         .filter(Boolean)
         .join(" | ")
-    : `COURTESY | Reason: ${reason} | Given by: ${givenBy} | Date: ${givenAt}`;
+    : `COURTESY | Reason: ${reason} | Given by: ${processedBy} | Date: ${givenAt}`;
 
   const payload = {
     ticketId,
@@ -45,5 +50,5 @@ export async function POST(req: Request) {
 
   const result = await PostContentData("Valet Transaction", payload);
 
-  return NextResponse.json({ result });
+  return NextResponse.json({ result, processedBy });
 }

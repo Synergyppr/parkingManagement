@@ -23,6 +23,7 @@ import {
 
 import { PaymentTerminal, RateChangeAudit } from "../types";
 import { useProperty } from "../context/PropertyContext";
+import { isAdminRole } from "../helpers/roleHelpers";
 
 import FormInput from "./elements/FormInput";
 
@@ -141,7 +142,7 @@ export default function TransactionForm({
     longitude: ctxLongitude,
   } = useProperty();
 
-  const isAdmin = userRole?.toLowerCase() === "admin" || userRole === "1";
+  const isAdmin = isAdminRole(userRole);
 
   const [loader, setLoader] = useState(false);
   const [showPin, setShowPin] = useState(false);
@@ -829,7 +830,7 @@ export default function TransactionForm({
           html: `
             <p>Rate: <strong>${rateName}</strong> ($0.00)</p>
             <p class="mt-2 text-sm text-gray-500">Processed by: <strong>${
-              accountUser || "Unknown"
+              result?.processedBy || accountUser || "Unknown"
             }</strong></p>
           `,
           showConfirmButton: false,
@@ -910,7 +911,7 @@ export default function TransactionForm({
             <p>The valet fee has been waived.</p>
             <p class="mt-2 text-sm text-gray-500">Authorized by: <strong>${authorizedBy}</strong></p>
             <p class="text-sm text-gray-500">Processed by: <strong>${
-              accountUser || "Unknown"
+              result?.processedBy || accountUser || "Unknown"
             }</strong></p>
           `,
           showConfirmButton: false,
@@ -998,7 +999,7 @@ export default function TransactionForm({
             <p>The valet fee has been waived.</p>
             <p class="mt-2 text-sm text-gray-500">Reason: <em>${reason}</em></p>
             <p class="text-sm text-gray-500">Given by: <strong>${
-              accountUser || "Unknown"
+              result?.processedBy || accountUser || "Unknown"
             }</strong></p>
           `,
           showConfirmButton: false,
@@ -1068,7 +1069,7 @@ export default function TransactionForm({
           icon: "success",
           title: "Room Charge Applied",
           html: `<p>${roomInfo}</p>
-                 <p class="text-sm text-gray-500 mt-1">Processed by: <strong>${accountUser || "Unknown"}</strong></p>`,
+                 <p class="text-sm text-gray-500 mt-1">Processed by: <strong>${result?.processedBy || accountUser || "Unknown"}</strong></p>`,
           showConfirmButton: false,
           timer: 3000,
         });

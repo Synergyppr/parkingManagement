@@ -4,7 +4,7 @@ import Swal from "sweetalert2";
 import { useRouter } from "next/navigation";
 
 import { FaUser, FaTicketAlt, FaCar } from "react-icons/fa";
-import { FaCarRear } from "react-icons/fa6";
+import { FaCarRear, FaLayerGroup } from "react-icons/fa6";
 import { PiCarProfileFill } from "react-icons/pi";
 import { BiSolidSprayCan } from "react-icons/bi";
 import { MdPin, MdPassword, MdLocationPin } from "react-icons/md";
@@ -28,6 +28,9 @@ import {
   CatalogFieldResolution,
 } from "../types/vehicleCatalog";
 import { useProperty } from "../context/PropertyContext";
+import { isAdminRole } from "../helpers/roleHelpers";
+import { useActivePropertyUsers } from "../hooks/useActivePropertyUsers";
+import { useParkingConfiguration } from "../hooks/useParkingConfiguration";
 import { formatPhoneNumber } from "../lib/clientUtils";
 import {
   carParts,
@@ -74,7 +77,50 @@ export default function ReceiveForm({
   onCatalogUpdate,
 }: ReceiveFormProps) {
   const router = useRouter();
-  const { propertyId, locationMode, latitude, longitude, primaryColor } = useProperty();
+  const { propertyId, locationMode, latitude, longitude, primaryColor, userRole } = useProperty();
+
+  // Admins can assign the employee who will park/retrieve the vehicle
+  // (sent as organizerUserId). Non-admins never see it or trigger the fetch.
+  const isAdmin = isAdminRole(userRole);
+  const { users: propertyUsers } = useActivePropertyUsers(propertyId, isAdmin);
+
+  const organizerSelect = isAdmin && (
+    <FormInput
+      name="organizerUserId"
+      type="select"
+      placeholder="Parked by (optional)"
+      icon={<FaUser />}
+      value={form?.organizerUserId || ""}
+      onChange={(e) =>
+        setForm((prev: Partial<Ticket>) => ({
+          ...prev,
+          organizerUserId: e.target.value || null,
+        }))
+      }
+      options={propertyUsers}
+    />
+  );
+
+  // Multi-level properties let the employee record the floor the vehicle is
+  // parked on (sent as parkingFloorId). Hidden for single-level properties.
+  const { isMultiLevelParking, activeFloors } = useParkingConfiguration(propertyId);
+
+  const floorSelect = isMultiLevelParking && activeFloors.length > 0 && (
+    <FormInput
+      name="parkingFloorId"
+      type="select"
+      placeholder="Parking floor (optional)"
+      icon={<FaLayerGroup />}
+      value={form?.parkingFloorId || ""}
+      onChange={(e) =>
+        setForm((prev: Partial<Ticket>) => ({
+          ...prev,
+          parkingFloorId: e.target.value || null,
+        }))
+      }
+      options={activeFloors.map((floor) => ({ id: floor.id, name: floor.name }))}
+    />
+  );
   const saveClickedRef = useRef(false);
   const [step, setStep] = useState<number>(1);
   const [models, setModels] = useState<DropdownOption[]>([]);
@@ -161,7 +207,7 @@ export default function ReceiveForm({
     setLocationSelection(selected);
     setRoomNumber("");
 
-    if (selected === "Other" || selected === "Room Charge") {
+    if (selected === "Other") {
       setForm((prev: Partial<Ticket>) => ({ ...prev, placeToVisit: "" }));
     } else {
       setForm((prev: Partial<Ticket>) => ({
@@ -180,7 +226,8 @@ export default function ReceiveForm({
     setRoomNumber(room);
     setForm((prev: Partial<Ticket>) => ({
       ...prev,
-      placeToVisit: room ? `Room Charge #${room}` : "",
+      // Room number is optional — fall back to plain "Room Charge" so checkout still detects it
+      placeToVisit: room.trim() ? `Room Charge #${room.trim()}` : "Room Charge",
     }));
   };
 
@@ -544,15 +591,6 @@ export default function ReceiveForm({
       }
     }
 
-    if (isRoomChargeSelected && !roomNumber.trim()) {
-      Swal.fire({
-        icon: "error",
-        title: "Room Number Required",
-        text: "Please enter the room number for Room Charge.",
-      });
-      return;
-    }
-
     if (!form?.pin) {
       Swal.fire({
         icon: "error",
@@ -708,7 +746,7 @@ export default function ReceiveForm({
                   {/* Visit Logistics */}
                   <section>
                     <h3 className="mb-5 border-l-4 border-primary pl-3 font-serif text-lg font-bold text-slate-900">
-                      Visit Logistics
+                      Place to Visit
                     </h3>
 
                     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -754,7 +792,7 @@ export default function ReceiveForm({
                       {isRoomChargeSelected && (
                         <FormInput
                           name="roomNumber"
-                          placeholder="Room Number *"
+                          placeholder="Room Number (optional)"
                           icon={<MdLocationPin />}
                           value={roomNumber}
                           onChange={handleRoomNumberChange}
@@ -767,6 +805,8 @@ export default function ReceiveForm({
                           }}
                         />
                       )}
+
+                      {floorSelect}
                     </div>
                   </section>
 
@@ -1108,6 +1148,8 @@ export default function ReceiveForm({
                           setForm((prev) => ({ ...prev, pin: "" }))
                         }
                       />
+
+                      {organizerSelect}
                     </div>
                   </section>
                 </div>
@@ -1364,7 +1406,7 @@ export default function ReceiveForm({
 
                     <section>
                       <h3 className="mb-5 border-l-4 border-primary pl-3 font-serif text-lg font-bold text-slate-900">
-                        Visit Logistics
+                        Place to Visit
                       </h3>
 
                       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -1409,7 +1451,7 @@ export default function ReceiveForm({
                         {isRoomChargeSelected && (
                           <FormInput
                             name="roomNumber"
-                            placeholder="Room Number *"
+                            placeholder="Room Number (optional)"
                             icon={<MdLocationPin />}
                             value={roomNumber}
                             onChange={handleRoomNumberChange}
@@ -1422,6 +1464,8 @@ export default function ReceiveForm({
                             }}
                           />
                         )}
+
+                        {floorSelect}
 
                         {/* <FormInput
                           name="pin"
@@ -1616,7 +1660,9 @@ export default function ReceiveForm({
 
               {/* PIN */}
               {step === 3 && (
-                <div className="mt-4">
+                <div className="mt-4 space-y-4">
+                  {organizerSelect}
+
                   <FormInput
                     name="pin"
                     type="password"

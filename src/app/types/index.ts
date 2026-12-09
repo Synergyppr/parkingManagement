@@ -61,6 +61,14 @@ export interface Ticket {
   transactionTypeId?: number | null;
   price?: number | null;
   createdByFullName?: string | null;
+  // Optional on create: employee (chosen by an admin) who will park/retrieve the vehicle
+  organizerUserId?: string | null;
+  // Read-only, returned by the ticket list: full name of the assigned organizer
+  organizerFullName?: string | null;
+  // Optional on create: parking floor where the vehicle is placed (UI pending)
+  parkingFloorId?: string | null;
+  // Read-only, returned by the ticket list for multi-level properties
+  parkingFloorName?: string | null;
 }
 
 export interface CarBrand {
@@ -172,6 +180,9 @@ export interface TicketDetails {
   price?: number | null;
   notes?: string | null;
   status?: string;
+  isMultiLevelParking?: boolean;
+  parkingFloorId?: string | null;
+  parkingFloorName?: string | null;
 }
 
 export interface TicketTransactionReceipt {
@@ -241,6 +252,12 @@ export interface CarBrand {
 
 ///////////////////////////////////////////////////////////////////////////
 
+// Dropdown option for selecting an app user (id + display name)
+export interface PropertyUserOption {
+  id: string;
+  name: string;
+}
+
 export interface UserForm {
   id?: string;
   tenantId?: string;
@@ -281,6 +298,39 @@ export interface Property {
   radius: number;
   primaryColor: string;
   secondaryColor: string;
+  isMultiLevelParking?: boolean;
+}
+
+/////////////////////////////////////////////////////////////////////////////////
+// Multi-level parking (properties/configuration + properties/floors)
+
+export interface ParkingFloor {
+  id: string;
+  propertyId: string;
+  name: string;
+  displayOrder: number;
+  isActive: boolean;
+}
+
+export interface PropertyParkingConfiguration {
+  propertyId: string;
+  isMultiLevelParking: boolean;
+  parkingFloors: ParkingFloor[];
+}
+
+// Values edited in the floor form (create when no id, update when id is set)
+export interface ParkingFloorInput {
+  id?: string;
+  name: string;
+  displayOrder: number;
+  isActive?: boolean;
+}
+
+// Standard middleware envelope: { status, message, data }
+export interface ApiEnvelope<T> {
+  status?: string | number;
+  message?: string;
+  data?: T;
 }
 
 /////////////////////////////////////////////////////////////////////////////////

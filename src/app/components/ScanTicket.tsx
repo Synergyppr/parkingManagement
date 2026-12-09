@@ -1,5 +1,6 @@
 "use client";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
+import { useMultiTapToggle } from "../hooks/useMultiTapToggle";
 import { useSearchParams } from "next/navigation";
 import Swal from "sweetalert2";
 
@@ -43,25 +44,15 @@ const ScanTicket = () => {
   const [showRatePin, setShowRatePin] = useState(false);
   const [savingRate, setSavingRate] = useState(false);
 
-  const [showRateEditor, setShowRateEditor] = useState(false);
+  const {
+    isOpen: showRateEditor,
+    setIsOpen: setShowRateEditor,
+    registerTap: handleTripleTap,
+  } = useMultiTapToggle();
   const [rateSaved, setRateSaved] = useState(false);
-  const tapCountRef = useRef(0);
-  const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isCourtesy = rateTransactionTypeId === RATE_OPTION.COURTESY;
   const isRoomCharge = rateTransactionTypeId === RATE_OPTION.ROOM_CHARGE;
-
-  const handleTripleTap = () => {
-    tapCountRef.current += 1;
-    if (tapTimerRef.current) clearTimeout(tapTimerRef.current);
-    tapTimerRef.current = setTimeout(() => {
-      tapCountRef.current = 0;
-    }, 1200);
-    if (tapCountRef.current >= 3) {
-      tapCountRef.current = 0;
-      setShowRateEditor((prev) => !prev);
-    }
-  };
 
   const idFromUrl = searchParams.get("ticket");
 
